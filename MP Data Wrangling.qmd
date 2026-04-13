@@ -124,5 +124,69 @@ write_csv(pools_clean, "mangrove_muddy_pools_clean.csv")
 ```
 
 ```{r}
-getwd()
+#create volume col
+pools_clean <- pools_clean %>%
+  mutate(
+    volume_cm3 = length_cm * width_cm * depth_cm
+  )
+```
+
+```{r}
+#first looking at total number of organisms and comparing to volume
+pools_clean <- pools_clean %>%
+  mutate(
+    total_organisms =
+      fish + diogenidae + brachyura +
+      callianassidae + annelidae +
+      penaeidae + mollusca
+  )
+
+#visualizing the relationship, organsims vs volume by transect
+ggplot(pools_clean,
+       aes(x = volume_cm3, y = total_organisms)) +
+  geom_point() +
+  facet_wrap(~ transect) +
+  labs(
+    x = "Pool volume (cm³)",
+    y = "Total organisms"
+  )
+
+#results of these graphs show a generally positive relationship between organisms and volume
+```
+
+```{r}
+#log scale of volume
+ggplot(pools_clean,
+       aes(x = volume_cm3, y = total_organisms)) +
+  geom_point() +
+  scale_x_log10() +
+  facet_wrap(~ transect) +
+  labs(
+    x = "Pool volume (cm³, log scale)",
+    y = "Total organisms"
+  )
+```
+
+```{r}
+#linear model of volume and transect
+model_log <- lm(
+  total_organisms ~ log10(volume_cm3) + factor(transect),
+  data = pools_clean
+)
+
+summary(model_log)
+
+#visualize the results
+ggplot(pools_clean,
+       aes(x = volume_cm3,
+           y = total_organisms,
+           color = factor(transect))) +
+  geom_point() +
+  geom_smooth(method = "lm", se = FALSE) +
+  scale_x_log10() +
+  labs(
+    x = "Pool volume (cm³, log scale)",
+    y = "Total organisms",
+    color = "Transect"
+  )
 ```
