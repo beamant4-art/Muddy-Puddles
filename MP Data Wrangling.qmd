@@ -1,0 +1,128 @@
+---
+title: "Muddy Puddle Data Wrangling Document"
+format: html
+editor: visual
+---
+
+```{r}
+#load packages
+library(tidyverse)
+```
+
+```{r}
+#Read the messy CSV as raw data
+raw <- read_csv(
+  "R Studio Test with Muddly Pools Data - Sheet1.csv",
+  col_names = FALSE,
+  trim_ws = TRUE
+)
+```
+
+```{r}
+# Identify transect header rows and propagate transect ID
+raw <- raw %>%
+  mutate(
+    transect = if_else(
+      str_detect(X1, "^Transect"),
+      str_extract(X1, "\\d+"),
+      NA_character_
+    )
+  ) %>%
+  fill(transect)
+
+```
+
+```{r}
+#keep only pool rows
+pools <- raw %>%
+  filter(str_detect(X1, "^Pool"))
+```
+
+```{r}
+#Extract pool number and distance (meters)
+pools <- pools %>%
+  mutate(
+    pool = as.integer(str_match(X1, "Pool\\s*(\\d+)")[,2]),
+    distance_m = as.numeric(str_match(X1, "\\(([^)]+)\\)")[,2])
+  )
+```
+
+```{r}
+#Assign proper column names for measurements
+pools <- pools %>%
+  rename(
+    salinity_ppt    = X2,
+    temperature_c   = X3,
+    length_cm       = X4,
+    width_cm        = X5,
+    depth_cm        = X6,
+    fish            = X7,
+    diogenidae      = X8,
+    brachyura       = X9,
+    callianassidae  = X10,
+    annelidae       = X11,
+    penaeidae       = X12,
+    mollusca        = X13,
+    holes           = X14,
+    notes           = X15,
+    time            = X16
+  )
+```
+
+```{r}
+#Convert values to correct types
+pools <- pools %>%
+  mutate(
+    transect = as.integer(transect),
+    across(
+      c(
+        salinity_ppt, temperature_c, length_cm, width_cm,
+        depth_cm, fish, diogenidae, brachyura,
+        callianassidae, annelidae, penaeidae,
+        mollusca, holes
+      ),
+      ~ as.numeric(na_if(., "-"))
+    )
+  )
+```
+
+```{r}
+#Final clean dataset
+pools_clean <- pools %>%
+  select(
+    transect, pool, distance_m,
+    salinity_ppt, temperature_c,
+    length_cm, width_cm, depth_cm,
+    fish, diogenidae, brachyura,
+    callianassidae, annelidae,
+    penaeidae, mollusca, holes,
+    notes, time
+  )
+```
+
+```{r}
+#quick look at the data
+glimpse(pools_clean)
+summary(pools_clean$distance_m)
+```
+
+```{r}
+#quick plot to get an idea of data
+ggplot(pools_clean, aes(distance_m, depth_cm)) +
+  geom_point() +
+  facet_wrap(~ transect) +
+  labs(
+    x = "Distance along 50 m transect (m)",
+    y = "Pool depth (cm)"
+  )
+```
+
+```{r}
+#save wrangled data as a new csv
+
+write_csv(pools_clean, "mangrove_muddy_pools_clean.csv")
+```
+
+```{r}
+getwd()
+```
