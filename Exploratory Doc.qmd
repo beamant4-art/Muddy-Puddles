@@ -1,0 +1,107 @@
+---
+title: "Exploratory"
+format: html
+editor: visual
+---
+
+```{r}
+#1. Load and inspect the data in R
+# Load required packages
+library(tidyverse)
+
+# Read the CSV file
+data <- read.csv("mangrove_muddy_pools_clean - mangrove_muddy_pools_clean.csv")
+
+# Look at structure
+str(data)
+summary(data)
+```
+
+```{r}
+#2. Identify organism count columns
+organisms <- c(
+  "fish",
+  "diogenidae",
+  "brachyura",
+  "callianassidae",
+  "annelidae",
+  "penaeidae",
+  "mollusca"
+)
+```
+
+```{r}
+#3. Simple correlations (exploratory)
+# Spearman correlation-->Creek distance vs each organism
+cor_results_distance <- sapply(organisms, function(org) {
+  cor(data[[org]], data$creekdistance_m, 
+      method = "spearman", 
+      use = "complete.obs")
+})
+
+cor_results_distance
+
+#Salinity vs each organism
+cor_results_salinity <- sapply(organisms, function(org) {
+  cor(data[[org]], data$salinity_ppt, 
+      method = "spearman", 
+      use = "complete.obs")
+})
+
+cor_results_salinity
+```
+
+### Correlation analyses could not be preformed for Diogenidae and Callianassidae due to zero variance across samples. Mollusca increase with distance from the creek, other taxa show weak or negligible patterns.
+
+### Increasing salinity is associated with higher mollusc abundance, penaedia may also increase with salinity.
+
+```{r}
+#4. Visualize relationships
+#Creek distance vs fish abundance
+ggplot(data, aes(creekdistance_m, fish)) +
+  geom_point() +
+  geom_smooth(method = "loess", se = TRUE) +
+  labs(
+    x = "Distance from creek (m)",
+    y = "Fish count",
+    title = "Fish abundance vs distance from creek"
+  ) +
+  theme_minimal()
+```
+
+```{r}
+#Faceted plot for all organisms
+data_long <- data %>%
+  pivot_longer(cols = all_of(organisms),
+               names_to = "organism",
+               values_to = "count")
+
+ggplot(data_long, aes(creekdistance_m, count)) +
+  geom_point() +
+  geom_smooth(method = "loess", se = FALSE) +
+  facet_wrap(~ organism, scales = "free_y") +
+  theme_minimal() +
+  labs(x = "Distance from creek (m)", y = "Count")
+```
+
+```{r}
+#Fish vs creek distance and salinity statistical model
+fish_mod <- glm(
+  fish ~ creekdistance_m + salinity_ppt,
+  data = data,
+  family = poisson(link = "log")
+)
+
+summary(fish_mod)
+```
+
+### Niether distance from creek nor salinity predicts fish abundance, fish are not responding strongly to the gradients in the data.
+
+```{r}
+#checking for overdispersion
+deviance(fish_mod) / df.residual(fish_mod)
+```
+
+### Overdispersion is mild, not a huge concern
+
+“Spearman correlation analyses indicated a moderate positive relationship between mollusc abundance and both distance from the creek (ρ = 0.57) and salinity (ρ = 0.49). Penaeidae exhibited weaker positive relationships with both variables, while fish, brachyuran crabs, and annelids showed weak or negligible relationships. Diogenidae and callianassids were excluded from correlation analyses due to zero variance. Poisson regression models showed no significant effects of creek distance or salinity on fish abundance.”
